@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <rect width="144" height="144" rx="28.8" fill="#0d0d0f"/>
+  <circle cx="72" cy="72" r="60.48" fill="none" stroke="#1e1e30" stroke-width="5.76"/>
+  <!-- Gradient background circle -->
+  <defs>
+    <radialGradient id="bg" cx="40%" cy="35%">
+      <stop offset="0%" stop-color="#1a2540"/>
+      <stop offset="100%" stop-color="#0d0d0f"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f9eff"/>
+      <stop offset="100%" stop-color="#7b5cf0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="72" cy="72" r="60.48" fill="url(#bg)"/>
+  <!-- Motorcycle emoji-style icon -->
+  <text x="72" y="90.72" font-size="54.72" text-anchor="middle" dominant-baseline="middle">🏍️</text>
+  <!-- Rain drops at bottom -->
+  <text x="72" y="118.08" font-size="18.72" text-anchor="middle" fill="#4f9eff" opacity="0.8">降雨预报</text>
+</svg>

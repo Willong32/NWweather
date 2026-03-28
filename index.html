@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>骑行天气 · 重庆</title>
+
+<!-- PWA Meta -->
+<meta name="theme-color" content="#0d0d0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="骑行天气">
+<meta name="description" content="重庆摩托车骑行天气预报 · 48小时降雨 · 路线天气">
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" href="icons/icon-192.svg">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.svg">
+
+<!-- Splash Screen Colors -->
+<meta name="msapplication-TileColor" content="#0d0d0f">
+<meta name="msapplication-TileImage" content="icons/icon-144.svg">
+<style>
+  /* ===== Reset & Base ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* PWA / Mobile safe-area */
+  :root {
+    --sat: env(safe-area-inset-top, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+  }
+
+  /* Prevent text selection on tap, improve touch response */
+  body { -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: #2a2a33;
+    --text: #e8e8f0;
+    --text-dim: #7a7a90;
+    --accent: #4f9eff;
+    --accent2: #7b5cf0;
+    --rain: #3d9bff;
+    --warn: #ff9f40;
+    --danger: #ff5252;
+    --green: #4cdd8a;
+    --radius: 12px;
+    --font: 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  }
+
+  html { font-size: 14px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    padding-bottom: calc(40px + var(--sab));
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+
+  /* ===== Header ===== */
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,15,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    padding-top: calc(14px + var(--sat));
+    padding-left: calc(20px + var(--sal));
+    padding-right: calc(20px + var(--sar));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo {
+    font-size: 20px;
+  }
+
+  .brand {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .location-tag {
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2px 10px;
+    margin-left: 6px;
+  }
+
+  .update-time {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* ===== Nav Tabs ===== */
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    font-family: var(--font);
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab:hover:not(.active) {
+    color: var(--text);
+  }
+
+  /* ===== Main Content ===== */
+  .main {
+    padding: 20px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ===== Section Title ===== */
+  .sec-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    margin-top: 24px;
+  }
+  .sec-title:first-child { margin-top: 0; }
+
+  /* ===== Current Weather Card ===== */
+  .current-card {
+    background: linear-gradient(135deg, #1a1f35 0%, #0f1420 50%, #12101c 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .current-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(79,158,255,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .current-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .current-temp {
+    font-size: 64px;
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -2px;
+    background: linear-gradient(180deg, #fff 0%, #aac4ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .current-temp-unit {
+    font-size: 24px;
+    font-weight: 300;
+    vertical-align: super;
+  }
+
+  .current-right {
+    text-align: right;
+  }
+
+  .current-icon {
+    font-size: 52px;
+    line-height: 1;
+  }
+
+  .current-desc {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  .current-meta {
+    display: flex;
+    gap: 20px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .meta-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .meta-value {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .meta-value.warn { color: var(--warn); }
+  .meta-value.danger { color: var(--danger); }
+  .meta-value.good { color: var(--green); }
+
+  /* ===== Ride Safety Banner ===== */
+  .safety-banner {
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    border: 1px solid;
+  }
+
+  .safety-banner.safe {
+    background: rgba(76, 221, 138, 0.08);
+    border-color: rgba(76, 221, 138, 0.25);
+  }
+
+  .safety-banner.warn {
+    background: rgba(255, 159, 64, 0.08);
+    border-color: rgba(255, 159, 64, 0.25);
+  }
+
+  .safety-banner.danger {
+    background: rgba(255, 82, 82, 0.08);
+    border-color: rgba(255, 82, 82, 0.3);
+  }
+
+  .safety-icon { font-size: 20px; }
+
+  .safety-text { flex: 1; }
+  .safety-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .safety-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .safety-banner.safe .safety-title { color: var(--green); }
+  .safety-banner.warn .safety-title { color: var(--warn); }
+  .safety-banner.danger .safety-title { color: var(--danger); }
+
+  /* ===== Rain Chart ===== */
+  .rain-chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  /* SVG Rain Chart */
+  .rain-svg-wrap {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .rain-svg-wrap::-webkit-scrollbar { height: 4px; }
+  .rain-svg-wrap::-webkit-scrollbar-track { background: transparent; }
+  .rain-svg-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ===== Hourly Strip ===== */
+  .hourly-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .hourly-strip::-webkit-scrollbar { height: 4px; }
+  .hourly-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .hour-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-width: 62px;
+    text-align: center;
+    flex-shrink: 0;
+    transition: border-color 0.2s;
+  }
+
+  .hour-card.rain-alert {
+    border-color: rgba(61, 155, 255, 0.4);
+    background: rgba(61, 155, 255, 0.06);
+  }
+
+  .hour-card.now {
+    border-color: var(--accent);
+    background: rgba(79, 158, 255, 0.08);
+  }
+
+  .hour-time {
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .hour-icon {
+    font-size: 18px;
+    margin: 4px 0;
+  }
+
+  .hour-temp {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .hour-rain {
+    font-size: 10px;
+    color: var(--rain);
+    margin-top: 2px;
+  }
+
+  /* ===== 5-Day Forecast ===== */
+  .five-day {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .day-row {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    transition: background 0.15s;
+  }
+
+  .day-row:last-child { border-bottom: none; }
+  .day-row:hover { background: var(--surface2); }
+
+  .day-name {
+    width: 52px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .day-icon { font-size: 20px; width: 28px; text-align: center; }
+
+  .day-desc {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .day-rain-prob {
+    font-size: 12px;
+    color: var(--rain);
+    width: 40px;
+    text-align: right;
+  }
+
+  .day-temp-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100px;
+  }
+
+  .temp-low { font-size: 12px; color: var(--text-dim); }
+  .temp-high { font-size: 13px; font-weight: 600; }
+
+  .temp-bar-wrap { flex: 1; height: 3px; background: var(--border); border-radius: 2px; }
+  .temp-bar { height: 100%; border-radius: 2px; background: linear-gradient(90deg, #3d9bff, #ff9f40); }
+
+  .day-wind {
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 58px;
+    text-align: right;
+  }
+
+  .day-ride-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ride-good { background: rgba(76,221,138,0.15); color: var(--green); }
+  .ride-ok { background: rgba(255,159,64,0.15); color: var(--warn); }
+  .ride-bad { background: rgba(255,82,82,0.15); color: var(--danger); }
+
+  /* ===== Route Section ===== */
+  .route-inputs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .route-input-wrap {
+    flex: 1;
+    min-width: 140px;
+    position: relative;
+  }
+
+  .route-input-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+  }
+
+  .route-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .route-input:focus {
+    border-color: var(--accent);
+  }
+
+  .route-btn {
+    align-self: flex-end;
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+
+  .route-btn:hover { opacity: 0.85; }
+
+  /* Route Map Visual */
+  .route-map {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .route-line {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin: 12px 0;
+  }
+
+  .route-point {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .route-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .route-dot.start { border-color: var(--green); }
+  .route-dot.end { border-color: var(--danger); }
+  .route-dot.mid { border-color: var(--accent); }
+
+  .route-connector {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 0 8px;
+  }
+
+  .connector-line {
+    height: 2px;
+    width: 100%;
+    background: linear-gradient(90deg, var(--green), var(--accent), var(--danger));
+    position: relative;
+  }
+
+  /* Segments */
+  .route-segments {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .segment {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .segment.warn-seg { border-color: rgba(255,159,64,0.3); background: rgba(255,159,64,0.04); }
+  .segment.danger-seg { border-color: rgba(255,82,82,0.3); background: rgba(255,82,82,0.04); }
+
+  .seg-km {
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 50px;
+  }
+
+  .seg-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .seg-name small {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .seg-weather {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
+  .seg-icon { font-size: 18px; }
+
+  .seg-rain {
+    font-size: 11px;
+    color: var(--rain);
+  }
+
+  .seg-warn-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+
+  /* Road Condition Tags */
+  .road-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .road-tag {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .road-tag.ok { color: var(--green); border-color: rgba(76,221,138,0.3); background: rgba(76,221,138,0.07); }
+  .road-tag.warn { color: var(--warn); border-color: rgba(255,159,64,0.3); background: rgba(255,159,64,0.07); }
+  .road-tag.bad { color: var(--danger); border-color: rgba(255,82,82,0.3); background: rgba(255,82,82,0.07); }
+
+  /* ===== Summary Stats Row ===== */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .stat-icon { font-size: 20px; }
+  .stat-label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; }
+  .stat-value { font-size: 18px; font-weight: 600; }
+  .stat-sub { font-size: 10px; color: var(--text-dim); }
+
+  /* ===== Tooltip ===== */
+  .tooltip-wrap { position: relative; display: inline-block; }
+  .tooltip {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 50;
+  }
+  .tooltip-wrap:hover .tooltip { opacity: 1; }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 600px) {
+    .current-temp { font-size: 52px; }
+    .current-icon { font-size: 40px; }
+    .day-wind, .day-ride-tag { display: none; }
+    .main { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <span class="logo">🏍️</span>
+    <span class="brand">骑行天气</span>
+    <span class="location-tag">📍 重庆</span>
+  </div>
+  <span class="update-time" id="updateTime">更新中…</span>
+  <button id="installBtn" onclick="installPWA()" style="display:none;align-items:center;gap:5px;background:rgba(79,158,255,0.15);border:1px solid rgba(79,158,255,0.4);color:#4f9eff;font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;cursor:pointer;font-family:var(--font);margin-left:10px;">
+    ⬇️ 安装App
+  </button>
+</header>
+
+<!-- NAV TABS -->
+<nav class="nav-tabs">
+  <button class="tab active" onclick="switchTab('now')">当前</button>
+  <button class="tab" onclick="switchTab('rain')">降雨预报</button>
+  <button class="tab" onclick="switchTab('forecast')">五天预报</button>
+  <button class="tab" onclick="switchTab('route')">路线天气</button>
+</nav>
+
+<!-- ===================== SECTION: NOW ===================== -->
+<main class="main">
+<section id="sec-now" class="section active">
+
+  <!-- Current Card -->
+  <div class="current-card">
+    <div class="current-top">
+      <div>
+        <div class="current-temp" id="curTemp">19<span class="current-temp-unit">°</span></div>
+        <div style="font-size:13px; color: var(--text-dim); margin-top:6px;" id="curCity">重庆 · 渝中区</div>
+      </div>
+      <div class="current-right">
+        <div class="current-icon" id="curIcon">🌤️</div>
+        <div class="current-desc" id="curDesc">多云转晴</div>
+      </div>
+    </div>
+    <div class="current-meta">
+      <div class="meta-item">
+        <span class="meta-label">体感</span>
+        <span class="meta-value" id="feelsLike">17°</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">湿度</span>
+        <span class="meta-value" id="humidity">72%</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">风速</span>
+        <span class="meta-value warn" id="windSpeed">5 m/s</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">风向</span>
+        <span class="meta-value" id="windDir">东北</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">能见度</span>
+        <span class="meta-value good" id="visibility">12 km</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">紫外线</span>
+        <span class="meta-value" id="uvIndex">3 · 中等</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">气压</span>
+        <span class="meta-value" id="pressure">1010 hPa</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safety Banner -->
+  <div class="safety-banner safe" id="safetyBanner">
+    <span class="safety-icon">✅</span>
+    <div class="safety-text">
+      <div class="safety-title" id="safetyTitle">今日适合骑行</div>
+      <div class="safety-desc" id="safetyDesc">天气晴好，路面干燥，建议佩戴防风护目镜，注意山区路段弯道</div>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <p class="sec-title">今日骑行指标</p>
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-icon">🌧️</span>
+      <span class="stat-label">今日降水</span>
+      <span class="stat-value" style="color:var(--rain)">0 mm</span>
+      <span class="stat-sub">降水概率 10%</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">💨</span>
+      <span class="stat-label">阵风</span>
+      <span class="stat-value" style="color:var(--warn)">8 m/s</span>
+      <span class="stat-sub">东北偏北</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">🌫️</span>
+      <span class="stat-label">能见度</span>
+      <span class="stat-value" style="color:var(--green)">优</span>
+      <span class="stat-sub">12 km</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">🛣️</span>
+      <span class="stat-label">路面</span>
+      <span class="stat-value" style="color:var(--green)">干燥</span>
+      <span class="stat-sub">摩擦系数高</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">🌡️</span>
+      <span class="stat-label">最低气温</span>
+      <span class="stat-value">13°</span>
+      <span class="stat-sub">今晚 22:00</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-icon">☀️</span>
+      <span class="stat-label">日落</span>
+      <span class="stat-value">18:52</span>
+      <span class="stat-sub">日出 06:28</span>
+    </div>
+  </div>
+
+  <!-- Hourly Strip -->
+  <p class="sec-title">逐小时</p>
+  <div class="hourly-strip" id="hourlyStrip"></div>
+
+</section>
+
+<!-- ===================== SECTION: RAIN ===================== -->
+<section id="sec-rain" class="section">
+
+  <p class="sec-title">48小时降雨量精确预报</p>
+
+  <div class="rain-chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">📊 逐小时降雨量（mm）</span>
+      <div class="chart-legend">
+        <span><span class="legend-dot" style="background:#3d9bff"></span>降雨量</span>
+        <span><span class="legend-dot" style="background:#7b5cf0"></span>降雨概率</span>
+      </div>
+    </div>
+    <div class="rain-svg-wrap">
+      <canvas id="rainCanvas" width="860" height="200" style="display:block;"></canvas>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:12px; overflow-x:auto;" id="rainTimeLabels"></div>
+  </div>
+
+  <!-- 6-hour Summary Blocks -->
+  <p class="sec-title">6小时降雨聚合</p>
+  <div class="stats-row" id="rainBlocks"></div>
+
+  <!-- Hourly Rain Table -->
+  <p class="sec-title">逐小时详情</p>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;">
+    <div id="rainTable"></div>
+  </div>
+
+  <!-- Rain Warnings -->
+  <p class="sec-title" style="margin-top:20px;">雨量等级说明</p>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; font-size:12px; color:var(--text-dim); line-height:2;">
+    <span style="color:#4cdd8a">●</span> 小雨 &lt;10mm &nbsp;&nbsp;
+    <span style="color:#3d9bff">●</span> 中雨 10~25mm &nbsp;&nbsp;
+    <span style="color:#ff9f40">●</span> 大雨 25~50mm &nbsp;&nbsp;
+    <span style="color:#ff5252">●</span> 暴雨 &gt;50mm<br>
+    <span style="color:var(--text-dim); font-size:11px;">⚡ 重庆夏季多对流性降水，建议暴雨预警发布后推迟骑行计划</span>
+  </div>
+
+</section>
+
+<!-- ===================== SECTION: FORECAST ===================== -->
+<section id="sec-forecast" class="section">
+
+  <p class="sec-title">五天天气预报</p>
+
+  <div class="five-day" id="fiveDayList"></div>
+
+  <!-- Week Summary -->
+  <p class="sec-title" style="margin-top:20px;">本周骑行建议</p>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px;" id="weekSummary"></div>
+
+  <!-- Min/Max Temp Chart -->
+  <p class="sec-title" style="margin-top:20px;">气温趋势</p>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px;">
+    <canvas id="tempCanvas" width="800" height="160" style="display:block; width:100%;"></canvas>
+  </div>
+
+</section>
+
+<!-- ===================== SECTION: ROUTE ===================== -->
+<section id="sec-route" class="section">
+
+  <p class="sec-title">出发地 → 到达地</p>
+
+  <div class="route-inputs">
+    <div class="route-input-wrap">
+      <div class="route-input-label">出发地</div>
+      <input class="route-input" id="startCity" type="text" placeholder="例：渝中区 解放碑" value="渝中区 解放碑">
+    </div>
+    <div class="route-input-wrap">
+      <div class="route-input-label">到达地</div>
+      <input class="route-input" id="endCity" type="text" placeholder="例：南岸区 南山" value="南岸区 南山">
+    </div>
+    <button class="route-btn" onclick="generateRoute()">查询路线</button>
+  </div>
+
+  <!-- Route Visual -->
+  <div class="route-map" id="routeMap"></div>
+
+  <!-- Road Conditions -->
+  <p class="sec-title">路况综合评估</p>
+  <div class="road-tags" id="roadConditions"></div>
+
+  <!-- Segments -->
+  <p class="sec-title">分段天气</p>
+  <div class="route-segments" id="routeSegments"></div>
+
+  <!-- Route Summary -->
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; font-size:13px; line-height:1.8; color:var(--text-dim);" id="routeSummary"></div>
+
+</section>
+</main>
+
+<script>
+// ==================== DATA ====================
+
+const now = new Date();
+const h = now.getHours();
+
+// Generate 48 hours of rain data
+function gen48HourRain() {
+  const data = [];
+  // Base scenario: light rain afternoon day2, clear day1
+  for (let i = 0; i < 48; i++) {
+    const hr = (h + i) % 24;
+    let rain = 0, prob = 5;
+    // Day 1 afternoon: slight chance
+    if (i >= 12 && i <= 16) { rain = Math.random() * 1.2; prob = 25; }
+    // Day 1 evening: clear
+    // Day 2 morning (i~24-30): some drizzle
+    if (i >= 22 && i <= 26) { rain = Math.random() * 2.5 + 0.5; prob = 55; }
+    // Day 2 afternoon (i~30-38): moderate rain
+    if (i >= 28 && i <= 38) { rain = Math.random() * 8 + 2; prob = 80; }
+    // Day 2 evening: clearing
+    if (i >= 38 && i <= 42) { rain = Math.random() * 1.5; prob = 40; }
+    data.push({ hour: i, rain: +rain.toFixed(1), prob });
+  }
+  return data;
+}
+
+const rainData48 = gen48HourRain();
+
+// 5-day forecast
+const forecast5 = [
+  { day:'今天', icon:'🌤️', desc:'多云转晴', low:13, high:21, rain:10, wind:'NE 5', ride:'good' },
+  { day:'明天', icon:'🌥️', desc:'阴有小雨', low:14, high:19, rain:65, wind:'E 4',  ride:'ok' },
+  { day:'后天', icon:'🌧️', desc:'中到大雨', low:15, high:18, rain:85, wind:'SE 7', ride:'bad' },
+  { day:'周四', icon:'⛅', desc:'阵雨转多云', low:12, high:17, rain:40, wind:'N 5',  ride:'ok' },
+  { day:'周五', icon:'☀️', desc:'晴间多云', low:11, high:20, rain:5,  wind:'N 3',  ride:'good' },
+];
+
+// Route segments
+const routeSegments = [
+  { km:'0–8',  name:'解放碑 → 菜园坝大桥', sub:'主城区快速路',    icon:'☀️', rain:0,   warn:false,  danger:false },
+  { km:'8–16', name:'菜园坝大桥 → 南坪立交', sub:'长江南岸滨江路', icon:'🌤️', rain:0.2, warn:false,  danger:false },
+  { km:'16–22',name:'南坪立交 → 南山盘山路', sub:'盘山公路 28急弯',icon:'🌥️', rain:1.5, warn:true,   danger:false },
+  { km:'22–26',name:'南山盘山路 → 南山顶', sub:'雾区注意，弯道密集',icon:'🌫️', rain:2.8, warn:false,  danger:true  },
+];
+
+// Hourly
+function genHourly() {
+  const icons   = ['☀️','🌤️','⛅','🌥️','🌦️','🌧️'];
+  const temps   = [19,19,18,17,16,15,15,14,14,15,16,17,18,19,20,21,20,19,18,17,16,15,14,13];
+  const result  = [];
+  for (let i = 0; i < 24; i++) {
+    const curH = (h + i) % 24;
+    const rainP = rainData48[i].prob;
+    let icon = rainP > 70 ? icons[5] : rainP > 40 ? icons[4] : rainP > 20 ? icons[3] : i < 6 || i > 20 ? icons[0] : icons[1];
+    result.push({ hour: curH, icon, temp: temps[i % 24], rain: rainData48[i].rain, prob: rainP, isNow: i === 0 });
+  }
+  return result;
+}
+
+const hourlyData = genHourly();
+
+// ==================== RENDER ====================
+
+// Update time
+document.getElementById('updateTime').textContent = '更新于 ' + now.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+
+// Hourly strip
+function renderHourly() {
+  const wrap = document.getElementById('hourlyStrip');
+  wrap.innerHTML = hourlyData.map(d => `
+    <div class="hour-card ${d.isNow ? 'now' : ''} ${d.prob > 50 ? 'rain-alert' : ''}">
+      <div class="hour-time">${d.isNow ? '现在' : String(d.hour).padStart(2,'0') + ':00'}</div>
+      <div class="hour-icon">${d.icon}</div>
+      <div class="hour-temp">${d.temp}°</div>
+      <div class="hour-rain">${d.rain > 0 ? d.rain+'mm' : d.prob+'%'}</div>
+    </div>
+  `).join('');
+}
+
+// Rain Chart (Canvas)
+function renderRainCanvas() {
+  const canvas = document.getElementById('rainCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { t: 20, b: 30, l: 40, r: 20 };
+  const data = rainData48;
+  const maxRain = Math.max(...data.map(d => d.rain), 4);
+
+  ctx.clearRect(0, 0, W, H);
+
+  const bw = (W - pad.l - pad.r) / data.length;
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const gy = pad.t + (H - pad.t - pad.b) * (1 - g / 4);
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(W - pad.r, gy); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText((maxRain * g / 4).toFixed(1), pad.l - 4, gy + 3);
+  }
+
+  // Bars
+  data.forEach((d, i) => {
+    const x = pad.l + i * bw;
+    const barH = d.rain > 0 ? ((d.rain / maxRain) * (H - pad.t - pad.b)) : 0;
+    const y = H - pad.b - barH;
+
+    if (d.rain > 0) {
+      const grad = ctx.createLinearGradient(0, y, 0, H - pad.b);
+      const col = d.rain > 25 ? '#ff5252' : d.rain > 10 ? '#ff9f40' : d.rain > 5 ? '#3d9bff' : '#3d9bff88';
+      grad.addColorStop(0, col);
+      grad.addColorStop(1, col + '22');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x + 1, y, bw - 2, barH);
+    }
+  });
+
+  // Probability line
+  ctx.beginPath();
+  ctx.strokeStyle = '#7b5cf0aa';
+  ctx.lineWidth = 1.5;
+  data.forEach((d, i) => {
+    const x = pad.l + (i + 0.5) * bw;
+    const y = pad.t + (1 - d.prob / 100) * (H - pad.t - pad.b);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // X axis labels (every 6h)
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '9px sans-serif';
+  ctx.textAlign = 'center';
+  data.forEach((d, i) => {
+    if (i % 6 === 0) {
+      const absH = (h + i) % 24;
+      const x = pad.l + (i + 0.5) * bw;
+      ctx.fillText(`${String(absH).padStart(2,'0')}:00`, x, H - 4);
+    }
+  });
+}
+
+// Rain 6h blocks
+function renderRainBlocks() {
+  const wrap = document.getElementById('rainBlocks');
+  const labels = ['0–6h','6–12h','12–18h','18–24h','24–30h','30–36h','36–42h','42–48h'];
+  const blocks = labels.map((label, idx) => {
+    const slice = rainData48.slice(idx * 6, idx * 6 + 6);
+    const total = slice.reduce((s, d) => s + d.rain, 0).toFixed(1);
+    const maxProb = Math.max(...slice.map(d => d.prob));
+    const col = total > 25 ? 'var(--danger)' : total > 10 ? 'var(--warn)' : total > 0 ? 'var(--rain)' : 'var(--green)';
+    return `<div class="stat-card">
+      <span class="stat-label">${label}</span>
+      <span class="stat-value" style="color:${col}">${total} mm</span>
+      <span class="stat-sub">概率 ${maxProb}%</span>
+    </div>`;
+  });
+  wrap.innerHTML = blocks.join('');
+}
+
+// Rain table
+function renderRainTable() {
+  const wrap = document.getElementById('rainTable');
+  const rows = rainData48.slice(0, 48).map((d, i) => {
+    const absH = (h + i) % 24;
+    const day = i < 24 ? '今天' : '明天';
+    const col = d.rain > 25 ? 'var(--danger)' : d.rain > 10 ? 'var(--warn)' : d.rain > 0.5 ? 'var(--rain)' : 'var(--text-dim)';
+    const bar = d.rain > 0 ? `<div style="display:inline-block;width:${Math.min(d.rain/maxR*120,120)}px;height:3px;background:${col};border-radius:2px;vertical-align:middle;margin-left:8px;"></div>` : '';
+    const maxR = Math.max(...rainData48.map(x => x.rain), 1);
+    const icons2 = d.prob > 70 ? '🌧️' : d.prob > 40 ? '🌦️' : d.prob > 20 ? '🌥️' : '🌤️';
+    if (i % 6 !== 0 && d.rain === 0) return '';
+    return `<div style="display:flex;align-items:center;padding:9px 16px;border-bottom:1px solid var(--border);font-size:12px;gap:12px;">
+      <span style="color:var(--text-dim);width:42px">${day}</span>
+      <span style="width:48px;font-weight:500">${String(absH).padStart(2,'0')}:00</span>
+      <span>${icons2}</span>
+      <span style="color:${col};width:54px;font-weight:600">${d.rain > 0 ? d.rain + ' mm' : '—'}</span>
+      <div style="flex:1">${bar}</div>
+      <span style="color:var(--accent2);width:44px;text-align:right">${d.prob}%</span>
+    </div>`;
+  }).filter(Boolean);
+  wrap.innerHTML = rows.join('') || '<div style="padding:20px;color:var(--text-dim);font-size:13px;text-align:center">未来48小时无明显降雨</div>';
+}
+
+// 5-Day forecast
+function renderForecast() {
+  const list = document.getElementById('fiveDayList');
+  const minT = Math.min(...forecast5.map(d => d.low));
+  const maxT = Math.max(...forecast5.map(d => d.high));
+  list.innerHTML = forecast5.map(d => {
+    const barW = ((d.high - d.low) / (maxT - minT + 1)) * 60;
+    const barOff = ((d.low - minT) / (maxT - minT + 1)) * 40;
+    const rideClass = d.ride === 'good' ? 'ride-good' : d.ride === 'ok' ? 'ride-ok' : 'ride-bad';
+    const rideText = d.ride === 'good' ? '适合' : d.ride === 'ok' ? '谨慎' : '不宜';
+    return `<div class="day-row">
+      <span class="day-name">${d.day}</span>
+      <span class="day-icon">${d.icon}</span>
+      <span class="day-desc">${d.desc}</span>
+      <span class="day-rain-prob">💧${d.rain}%</span>
+      <div class="day-temp-range">
+        <span class="temp-low">${d.low}°</span>
+        <div class="temp-bar-wrap" style="margin-left:${barOff}px">
+          <div class="temp-bar" style="width:${barW}px"></div>
+        </div>
+        <span class="temp-high">${d.high}°</span>
+      </div>
+      <span class="day-wind">${d.wind}</span>
+      <span class="day-ride-tag ${rideClass}">${rideText}</span>
+    </div>`;
+  }).join('');
+
+  // Week Summary
+  const summary = document.getElementById('weekSummary');
+  summary.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+      <div>🟢 <strong style="color:var(--green)">今天、周五</strong>：天气晴好，路面干燥，绝佳骑行日</div>
+      <div>🟡 <strong style="color:var(--warn)">明天、周四</strong>：有小到中雨，建议穿防雨装备，避开早晚高峰</div>
+      <div>🔴 <strong style="color:var(--danger)">后天</strong>：中到大雨，强烈建议不出行，重庆山地易积水</div>
+      <div style="margin-top:4px;font-size:11px;color:var(--text-dim)">⚠ 重庆特别提示：山区盘山路遇雨视线受阻，湿滑风险高，降雨后需等路面晾干再出发</div>
+    </div>
+  `;
+
+  // Temp Chart
+  renderTempChart();
+}
+
+function renderTempChart() {
+  const canvas = document.getElementById('tempCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { t: 24, b: 30, l: 36, r: 20 };
+  const days = forecast5;
+  const allT = [...days.map(d => d.low), ...days.map(d => d.high)];
+  const minT = Math.min(...allT) - 2;
+  const maxT = Math.max(...allT) + 2;
+  const xStep = (W - pad.l - pad.r) / (days.length - 1);
+  const yScale = v => pad.t + (1 - (v - minT) / (maxT - minT)) * (H - pad.t - pad.b);
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (H - pad.t - pad.b) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+  }
+
+  // High line
+  const drawLine = (vals, color) => {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2;
+    vals.forEach((v, i) => {
+      const x = pad.l + i * xStep, y = yScale(v);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    // Dots
+    vals.forEach((v, i) => {
+      const x = pad.l + i * xStep, y = yScale(v);
+      ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(v + '°', x, y - 8);
+    });
+  };
+
+  drawLine(days.map(d => d.high), '#ff9f40');
+  drawLine(days.map(d => d.low), '#3d9bff');
+
+  // X labels
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  days.forEach((d, i) => { ctx.fillText(d.day, pad.l + i * xStep, H - 6); });
+}
+
+// Route
+function generateRoute() {
+  const start = document.getElementById('startCity').value || '渝中区 解放碑';
+  const end   = document.getElementById('endCity').value   || '南岸区 南山';
+
+  // Route Map
+  const map = document.getElementById('routeMap');
+  const totalKm = 26;
+  const totalMin = 45;
+  map.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:13px;font-weight:600">${start} → ${end}</span>
+      <span style="font-size:12px;color:var(--text-dim)">${totalKm} km · 约${totalMin}分钟</span>
+    </div>
+    <div style="position:relative;height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:18px;">
+      <div style="position:absolute;left:0;top:0;width:62%;height:100%;background:linear-gradient(90deg,var(--green),var(--accent));border-radius:3px;"></div>
+      <div style="position:absolute;left:62%;top:0;width:38%;height:100%;background:linear-gradient(90deg,var(--warn),var(--danger));border-radius:3px;"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);">
+      <span>📍 ${start}</span>
+      <span style="color:var(--warn)">⚠️ 南山盘山路</span>
+      <span style="color:var(--danger)">🏁 ${end}</span>
+    </div>
+    <div style="margin-top:14px;padding:10px 14px;background:rgba(255,159,64,0.07);border:1px solid rgba(255,159,64,0.2);border-radius:8px;font-size:12px;color:var(--warn);">
+      ⚠ 路线中段盘山路段有小雨，雾气较重，建议降速至 30 km/h 以下，全程注意积水点
+    </div>
+  `;
+
+  // Road conditions
+  const roadDiv = document.getElementById('roadConditions');
+  roadDiv.innerHTML = `
+    <span class="road-tag ok">✅ 主干道干燥</span>
+    <span class="road-tag ok">👁️ 能见度良好</span>
+    <span class="road-tag warn">🌧️ 盘山段小雨</span>
+    <span class="road-tag warn">🌫️ 山顶雾气</span>
+    <span class="road-tag warn">🐌 湿滑弯道</span>
+    <span class="road-tag bad">⛰️ 山顶路段危险</span>
+  `;
+
+  // Segments
+  const segDiv = document.getElementById('routeSegments');
+  segDiv.innerHTML = routeSegments.map(s => `
+    <div class="segment ${s.danger ? 'danger-seg' : s.warn ? 'warn-seg' : ''}">
+      <div style="width:8px;height:8px;border-radius:50%;background:${s.danger ? 'var(--danger)' : s.warn ? 'var(--warn)' : 'var(--green)'};flex-shrink:0;margin-top:3px;"></div>
+      <span class="seg-km">${s.km} km</span>
+      <div class="seg-name">${s.name}<small>${s.sub}</small></div>
+      <div class="seg-weather">
+        <span class="seg-icon">${s.icon}</span>
+        <span class="seg-rain">${s.rain > 0 ? s.rain + ' mm' : '无降水'}</span>
+        ${s.danger ? '<span class="seg-warn-tag" style="background:rgba(255,82,82,0.15);color:var(--danger)">⚠ 危险</span>' :
+          s.warn   ? '<span class="seg-warn-tag" style="background:rgba(255,159,64,0.15);color:var(--warn)">注意</span>' :
+                     '<span class="seg-warn-tag" style="background:rgba(76,221,138,0.15);color:var(--green)">畅通</span>'}
+      </div>
+    </div>
+  `).join('');
+
+  // Summary
+  document.getElementById('routeSummary').innerHTML = `
+    <strong style="color:var(--text);font-size:13px;">路线骑行建议</strong><br><br>
+    出发前：检查刹车、灯光，穿戴防雨装备。主城区段路面干燥，可正常骑行。
+    进入南岸区后路面开始湿润，接近南山盘山路需降速。<br><br>
+    <span style="color:var(--warn)">重点提示：</span>南山盘山路段共 28 个急弯，
+    湿滑条件下刹车距离增加 40%，强烈建议降速至 30 km/h 以下，过弯时不要急刹车。
+    山顶有雾，开启近光灯。<br><br>
+    <span style="color:var(--text-dim);font-size:11px;">预计全程用时 50–60 分钟（雨天）· 最佳出发时间 今天 09:00–11:00</span>
+  `;
+}
+
+// ==================== INIT ====================
+renderHourly();
+renderRainCanvas();
+renderRainBlocks();
+renderRainTable();
+renderForecast();
+generateRoute();
+
+// ==================== TABS ====================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('sec-' + name).classList.add('active');
+  if (name === 'rain') { setTimeout(renderRainCanvas, 50); }
+  if (name === 'forecast') { setTimeout(renderTempChart, 50); }
+}
+
+// Resize canvas fix
+window.addEventListener('resize', () => {
+  renderRainCanvas();
+  renderTempChart();
+});
+
+// ==================== PWA Service Worker ====================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('SW registered:', reg.scope))
+      .catch(err => console.log('SW error:', err));
+  });
+}
+
+// ==================== PWA Install Prompt ====================
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show install button
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.style.display = 'flex';
+});
+
+function installPWA() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(r => {
+    deferredPrompt = null;
+    const btn = document.getElementById('installBtn');
+    if (btn) btn.style.display = 'none';
+  });
+}
+
+window.addEventListener('appinstalled', () => {
+  const btn = document.getElementById('installBtn');
+  if (btn) btn.style.display = 'none';
+  deferredPrompt = null;
+});
+</script>
+</body>
+</html>
